@@ -1,0 +1,79 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Helpers ────────────────────────────────────────────────────────────
+    function isAuth() { return request.auth != null; }
+    function isOwner(uid) { return isAuth() && request.auth.uid == uid; }
+    function isSubscribed(creatorId) {
+      return isAuth() && exists(
+        /databases/$(database)/documents/subscriptions/$(request.auth.uid + '_' + creatorId)
+      );
+    }
+
+    // ── Users ──────────────────────────────────────────────────────────────
+    match /users/{uid} {
+      allow read: if isAuth();
+      allow create: if isOwner(uid);
+      allow update: if isOwner(uid);
+      allow delete: if false;
+    }
+
+    // ── Posts ──────────────────────────────────────────────────────────────
+    match /posts/{postId} {
+      allow read: if isAuth();
+      allow create: if isAuth() && request.resource.data.authorId == request.auth.uid;
+      allow update: if isAuth() && resource.data.authorId == request.auth.uid;
+      allow delete: if isAuth() && resource.data.authorId == request.auth.uid;
+
+      // Likes
+      match /likes/{userId} {
+        allow read: if isAuth();
+        allow write: if isOwner(userId);
+      }
+
+      // Comments
+      match /comments/{commentId} {
+        allow read: if isAuth();
+        allow create: if isAuth();
+        allow delete: if isAuth() && resource.data.authorId == request.auth.uid;
+      }
+    }
+
+    // ── Subscriptions ──────────────────────────────────────────────────────
+    match /subscriptions/{subId} {
+      allow read: if isAuth() && (
+        resource.data.subscriberId == request.auth.uid ||
+        resource.data.creatorId == request.auth.uid
+      );
+      allow create: if isAuth() && request.resource.data.subscriberId == request.auth.uid;
+      allow update: if isAuth() && resource.data.subscriberId == request.auth.uid;
+      allow delete: if false;
+    }
+
+    // ── Notifications ──────────────────────────────────────────────────────
+    match /notifications/{userId}/items/{notifId} {
+      allow read: if isOwner(userId);
+      allow write: if isAuth(); // system creates, owner updates read status
+    }
+
+    // ── Chats ──────────────────────────────────────────────────────────────
+    match /chats/{chatId} {
+      allow read, write: if isAuth() && request.auth.uid in resource.data.participants;
+      allow create: if isAuth();
+
+      match /messages/{messageId} {
+        allow read: if isAuth() && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
+        allow create: if isAuth() && request.resource.data.senderId == request.auth.uid;
+        allow update: if isAuth(); // for readBy updates
+      }
+    }
+
+    // ── Withdrawals ────────────────────────────────────────────────────────
+    match /withdrawals/{withdrawalId} {
+      allow read: if isAuth() && resource.data.userId == request.auth.uid;
+      allow create: if isAuth() && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if false; // admin only
+    }
+  }
+}
