@@ -7,11 +7,13 @@ export function useFeed() {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
+    const timeout = setTimeout(() => setLoading(false), 5000)
     const unsub = listenToFeed((data) => {
+      clearTimeout(timeout)
       setPosts(data)
       setLoading(false)
     })
-    return unsub
+    return () => { unsub(); clearTimeout(timeout) }
   }, [])
 
   return { posts, loading }

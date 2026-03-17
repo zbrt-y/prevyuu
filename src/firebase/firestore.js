@@ -78,9 +78,11 @@ export function listenToFeed(callback, pageSize = 20) {
     orderBy('createdAt', 'desc'),
     limit(pageSize)
   )
-  return onSnapshot(q, snap => {
-    callback(snap.docs.map(d => ({ id: d.id, ...d.data() })))
-  })
+  return onSnapshot(
+    q,
+    snap => { callback(snap.docs.map(d => ({ id: d.id, ...d.data() }))) },
+    () => callback([])
+  )
 }
 
 export function listenToUserPosts(uid, callback) {

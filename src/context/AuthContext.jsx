@@ -17,15 +17,22 @@ export function AuthProvider({ children }) {
       setUser(firebaseUser)
 
       if (firebaseUser) {
-        // Mark user as online
         try {
           await updateDoc(doc(db, 'users', firebaseUser.uid), {
             isOnline: true,
             lastSeen: serverTimestamp(),
           })
-        } catch { /* first login, doc may not exist yet */ }
+        } catch { /* first login — doc may not exist yet */ }
 
-        const profileData = await getUserProfile(firebaseUser.uid)
+        let profileData = null
+        for (let attempt = 0; attempt < 3; attempt++) {
+          try {
+            profileData = await getUserProfile(firebaseUser.uid)
+            break
+          } catch {
+            if (attempt < 2) await new Promise(r => setTimeout(r, 500))
+          }
+        }
         setProfile(profileData)
       } else {
         setProfile(null)
@@ -63,6 +70,7 @@ export function AuthProvider({ children }) {
     loading,
     refreshProfile,
     isAuthenticated: !!user,
+    needsUsernameSetup: !loading && !!user && !profile?.username,
   }
 
   return (

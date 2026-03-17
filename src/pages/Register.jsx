@@ -34,8 +34,8 @@ export default function Register() {
     setError('')
     setLoading(true)
     try {
-      await loginWithGoogle()
-      navigate('/')
+      const { isNewUser } = await loginWithGoogle()
+      navigate(isNewUser ? '/setup-username' : '/')
     } catch (err) {
       setError(friendlyError(err.code))
     } finally {

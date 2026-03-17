@@ -32,7 +32,7 @@ export default function Header({ title, showLogo = false, rightContent }) {
 
       <div className="flex items-center gap-3">
         {rightContent}
-        <Search size={20} className="cursor-pointer" color="#aaa" />
+        <Search size={20} className="cursor-pointer" color="#aaa" onClick={() => navigate('/search')} />
         {showLogo && <Menu size={20} className="cursor-pointer" color="#aaa" />}
       </div>
     </header>

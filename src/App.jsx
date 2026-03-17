@@ -5,6 +5,7 @@ import ProtectedRoute from './components/ProtectedRoute'
 import Login from './pages/Login'
 import Register from './pages/Register'
 import ForgotPassword from './pages/ForgotPassword'
+import UsernameSetup from './pages/UsernameSetup'
 import Timeline from './pages/Timeline'
 import Upload from './pages/Upload'
 import Notifications from './pages/Notifications'
@@ -21,7 +22,7 @@ const SHELL = { maxWidth: 448, margin: '0 auto', minHeight: '100vh', background:
 
 // All reserved paths that must NOT be treated as usernames
 const RESERVED = [
-  'login', 'register', 'forgot-password', 'upload', 'notifications',
+  'login', 'register', 'forgot-password', 'setup-username', 'upload', 'notifications',
   'profile', 'dashboard', 'withdraw', 'change-plan', 'messages', 'search',
 ]
 
@@ -35,6 +36,7 @@ export default function App() {
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/setup-username" element={<UsernameSetup />} />
 
             {/* ── Protected app pages ─────────────────────────────────────── */}
             <Route path="/" element={<ProtectedRoute><Timeline /></ProtectedRoute>} />

@@ -75,39 +75,45 @@ export async function loginWithEmail(email, password) {
 }
 
 // ── Sign in with Google ───────────────────────────────────────────────────────
+// Just signs in — AuthContext handles whether username setup is needed.
 export async function loginWithGoogle() {
   const credential = await signInWithPopup(auth, googleProvider)
-  const user = credential.user
+  return credential.user
+}
 
-  // Create user doc only if it doesn't exist
-  const userRef = doc(db, 'users', user.uid)
-  const snap = await getDoc(userRef)
+// ── Create Firestore profile for a Google sign-up ─────────────────────────────
+export async function createGoogleUserProfile(user, username) {
+  const clean = username.toLowerCase().trim()
 
-  if (!snap.exists()) {
-    const username = user.email.split('@')[0].toLowerCase().replace(/[^a-z0-9]/g, '')
-    await setDoc(userRef, {
-      uid: user.uid,
-      email: user.email,
-      displayName: user.displayName,
-      username,
-      bio: '',
-      avatar: user.photoURL || '',
-      coverPhoto: '',
-      location: '',
-      isCreator: false,
-      subscriptionPrice: 9.99,
-      currency: 'USD',
-      isOnline: true,
-      followers: 0,
-      following: 0,
-      totalEarnings: 0,
-      balance: 0,
-      createdAt: serverTimestamp(),
-      lastSeen: serverTimestamp(),
-    })
+  if (!/^[a-z0-9_]{3,30}$/.test(clean)) {
+    throw Object.assign(new Error('Invalid username'), { code: 'auth/invalid-username' })
   }
 
-  return user
+  const taken = await isUsernameTaken(clean)
+  if (taken) {
+    throw Object.assign(new Error('Username already taken'), { code: 'auth/username-taken' })
+  }
+
+  await setDoc(doc(db, 'users', user.uid), {
+    uid: user.uid,
+    email: user.email,
+    displayName: user.displayName,
+    username: clean,
+    bio: '',
+    avatar: user.photoURL || '',
+    coverPhoto: '',
+    location: '',
+    isCreator: false,
+    subscriptionPrice: 199,
+    currency: 'INR',
+    isOnline: true,
+    followers: 0,
+    following: 0,
+    totalEarnings: 0,
+    balance: 0,
+    createdAt: serverTimestamp(),
+    lastSeen: serverTimestamp(),
+  })
 }
 
 // ── Sign out ──────────────────────────────────────────────────────────────────

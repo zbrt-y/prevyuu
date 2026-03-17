@@ -1,21 +1,46 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Lock, Heart, MessageCircle, Share2, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useFeed } from '../hooks/usePosts'
 import { toggleLike, isPostLiked } from '../firebase/firestore'
+import { collection, getDocs, query, limit } from 'firebase/firestore'
+import { db } from '../firebase/config'
 import Header from '../components/Header'
 import BottomNav from '../components/BottomNav'
 import PaymentInvoice from '../components/PaymentInvoice'
 
-// Suggested creators list (static for now — will come from Firestore later)
-const SUGGESTED = [
-  { name: 'ApekshaJoshi', handle: '@apekshajoshi', color: '#1a1a1a', img: 'https://i.pravatar.cc/100?img=47', username: 'apekshajoshi' },
-  { name: 'Jasmine', handle: '@Spicy_jessyy', color: '#7c3aed', img: 'https://i.pravatar.cc/100?img=5', username: 'jasmine' },
-  { name: 'Ammu Nair', handle: '@Ammu_uncut', color: '#0e7490', img: 'https://i.pravatar.cc/100?img=45', username: 'apekshajoshi' },
-  { name: 'Aditi Sharma', handle: '@aditisharma69', color: '#be185d', img: 'https://i.pravatar.cc/100?img=9', username: 'apekshajoshi' },
-  { name: 'Priya V', handle: '@priya_v', color: '#065f46', img: 'https://i.pravatar.cc/100?img=25', username: 'apekshajoshi' },
-]
+const AVATAR_COLORS = ['#1d4ed8', '#7c3aed', '#0e7490', '#be185d', '#065f46', '#b91c1c', '#c2410c']
+function avatarColor(str) {
+  let h = 0; for (let c of (str || '')) h = c.charCodeAt(0) + ((h << 5) - h)
+  return AVATAR_COLORS[Math.abs(h) % AVATAR_COLORS.length]
+}
+
+function useSuggestedCreators() {
+  const { user } = useAuth()
+  const [creators, setCreators] = useState([])
+
+  useEffect(() => {
+    async function fetchCreators() {
+      const snap = await getDocs(query(collection(db, 'users'), limit(30)))
+      const all = snap.docs
+        .map(d => ({ id: d.id, ...d.data() }))
+        .filter(u => u.id !== user?.uid && u.username)
+        .map(u => ({
+          name: u.displayName || u.username,
+          handle: '@' + u.username,
+          username: u.username,
+          img: u.avatar || null,
+          color: avatarColor(u.username),
+          online: !!u.isOnline,
+        }))
+      setCreators(all)
+    }
+    fetchCreators()
+  }, [user?.uid])
+
+  return creators
+}
 
 function timeAgo(ts) {
   if (!ts) return ''
@@ -34,8 +59,11 @@ function CreatorCard({ creator, followed, onFollow, onNavigate }) {
       style={{ borderBottom: '1px solid #1e1e1e' }}
       onClick={onNavigate}
     >
-      <div className="w-12 h-12 rounded-full overflow-hidden flex-shrink-0" style={{ background: creator.color }}>
-        <img src={creator.img} alt={creator.name} className="w-full h-full object-cover" />
+      <div className="w-12 h-12 rounded-full overflow-hidden flex-shrink-0 flex items-center justify-center" style={{ background: creator.color }}>
+        {creator.img
+          ? <img src={creator.img} alt={creator.name} className="w-full h-full object-cover" />
+          : <span className="text-white font-bold text-lg">{(creator.name || '?')[0].toUpperCase()}</span>
+        }
       </div>
       <div className="flex-1 min-w-0">
         <p className="text-white font-semibold text-sm truncate">{creator.name}</p>
@@ -162,9 +190,10 @@ function PostCard({ post }) {
 export default function Timeline() {
   const navigate = useNavigate()
   const { posts, loading } = useFeed()
+  const suggested = useSuggestedCreators()
   const [followed, setFollowed] = useState({})
   const [page, setPage] = useState(0)
-  const totalPages = Math.ceil(SUGGESTED.length / 3)
+  const totalPages = Math.ceil(suggested.length / 3)
 
   return (
     <div className="min-h-screen" style={{ background: '#0d0d0d' }}>
@@ -181,28 +210,34 @@ export default function Timeline() {
         {/* Suggested Creators */}
         <div className="px-4 pt-5 pb-2">
           <p className="text-white font-bold text-lg mb-3">Suggested Creators</p>
-          {SUGGESTED.map(c => (
-            <CreatorCard
-              key={c.handle}
-              creator={c}
-              followed={!!followed[c.handle]}
-              onFollow={e => { e.stopPropagation(); setFollowed(p => ({ ...p, [c.handle]: !p[c.handle] })) }}
-              onNavigate={() => navigate(`/${c.username}`)}
-            />
-          ))}
-          <div className="flex items-center justify-between mt-3 px-2">
-            <button className="bg-transparent border-0 cursor-pointer" style={{ color: '#444' }} onClick={() => setPage(Math.max(0, page - 1))}>
-              <ChevronLeft size={20} />
-            </button>
-            <div className="flex gap-1.5">
-              {Array.from({ length: totalPages }).map((_, i) => (
-                <div key={i} className="rounded-full transition-all" style={{ width: i === page ? 20 : 8, height: 8, background: i === page ? '#fff' : '#333' }} />
-              ))}
+          {suggested.length === 0 ? (
+            <p className="text-sm py-4 text-center" style={{ color: '#444' }}>No creators found</p>
+          ) : (
+            suggested.slice(page * 3, page * 3 + 3).map(c => (
+              <CreatorCard
+                key={c.handle}
+                creator={c}
+                followed={!!followed[c.handle]}
+                onFollow={e => { e.stopPropagation(); setFollowed(p => ({ ...p, [c.handle]: !p[c.handle] })) }}
+                onNavigate={() => navigate(`/${c.username}`)}
+              />
+            ))
+          )}
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between mt-3 px-2">
+              <button className="bg-transparent border-0 cursor-pointer" style={{ color: '#444' }} onClick={() => setPage(Math.max(0, page - 1))}>
+                <ChevronLeft size={20} />
+              </button>
+              <div className="flex gap-1.5">
+                {Array.from({ length: totalPages }).map((_, i) => (
+                  <div key={i} className="rounded-full transition-all" style={{ width: i === page ? 20 : 8, height: 8, background: i === page ? '#fff' : '#333' }} />
+                ))}
+              </div>
+              <button className="bg-transparent border-0 cursor-pointer" style={{ color: '#aaa' }} onClick={() => setPage(Math.min(totalPages - 1, page + 1))}>
+                <ChevronRight size={20} />
+              </button>
             </div>
-            <button className="bg-transparent border-0 cursor-pointer" style={{ color: '#aaa' }} onClick={() => setPage(Math.min(totalPages - 1, page + 1))}>
-              <ChevronRight size={20} />
-            </button>
-          </div>
+          )}
         </div>
 
         <div className="h-2 mt-3" style={{ background: '#080808' }} />

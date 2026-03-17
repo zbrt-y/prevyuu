@@ -1,13 +1,35 @@
-import { useState, useRef } from 'react'
+import { useState } from 'react'
 import { Grid, Star, FileText, Camera, LogOut, Copy, Check, AlertCircle } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useUserPosts } from '../hooks/usePosts'
 import { updateUserProfile } from '../firebase/firestore'
-import { uploadAvatar, uploadCover } from '../firebase/storage'
 import { logout } from '../firebase/auth'
 import BottomNav from '../components/BottomNav'
 import { Lock } from 'lucide-react'
+
+function resizeImage(file, maxW, maxH, quality = 0.82) {
+  return new Promise((resolve, reject) => {
+    const img = new Image()
+    const url = URL.createObjectURL(file)
+    img.onload = () => {
+      URL.revokeObjectURL(url)
+      let { width, height } = img
+      if (width > maxW || height > maxH) {
+        const ratio = Math.min(maxW / width, maxH / height)
+        width = Math.round(width * ratio)
+        height = Math.round(height * ratio)
+      }
+      const canvas = document.createElement('canvas')
+      canvas.width = width
+      canvas.height = height
+      canvas.getContext('2d').drawImage(img, 0, 0, width, height)
+      resolve(canvas.toDataURL('image/jpeg', quality))
+    }
+    img.onerror = reject
+    img.src = url
+  })
+}
 
 const tabs = [
   { key: 'Media', icon: Grid },
@@ -46,14 +68,12 @@ export default function Profile() {
   const [coverLoading, setCoverLoading] = useState(false)
 
   const [creatorModal, setCreatorModal] = useState(false)
+  const [logoutModal, setLogoutModal] = useState(false)
   const [becomingCreator, setBecomingCreator] = useState(false)
   const [subPrice, setSubPrice] = useState('')
   const [currency, setCurrency] = useState('INR')
 
   const [toast, setToast] = useState(null)
-
-  const avatarRef = useRef()
-  const coverRef = useRef()
 
   const displayName = profile?.displayName || user?.displayName || 'Creator'
   const handle = '@' + (profile?.username || user?.email?.split('@')[0] || 'user')
@@ -97,37 +117,36 @@ export default function Profile() {
   async function handleAvatar(e) {
     const file = e.target.files[0]
     if (!file || !user) return
-    // Reset input so same file can be re-selected
-    e.target.value = ''
     setAvatarLoading(true)
     try {
-      const url = await uploadAvatar(user.uid, file)
-      await updateUserProfile(user.uid, { avatar: url })
+      const dataUrl = await resizeImage(file, 300, 300, 0.85)
+      await updateUserProfile(user.uid, { avatar: dataUrl })
       await refreshProfile()
       showToast('Profile photo updated')
     } catch (err) {
       console.error('Avatar upload error:', err)
-      showToast('Upload failed — check Firebase Storage rules', 'error')
+      showToast('Failed: ' + err.message, 'error')
     } finally {
       setAvatarLoading(false)
+      e.target.value = ''
     }
   }
 
   async function handleCover(e) {
     const file = e.target.files[0]
     if (!file || !user) return
-    e.target.value = ''
     setCoverLoading(true)
     try {
-      const url = await uploadCover(user.uid, file)
-      await updateUserProfile(user.uid, { coverPhoto: url })
+      const dataUrl = await resizeImage(file, 900, 400, 0.85)
+      await updateUserProfile(user.uid, { coverPhoto: dataUrl })
       await refreshProfile()
       showToast('Cover photo updated')
     } catch (err) {
       console.error('Cover upload error:', err)
-      showToast('Upload failed — check Firebase Storage rules', 'error')
+      showToast('Failed: ' + err.message, 'error')
     } finally {
       setCoverLoading(false)
+      e.target.value = ''
     }
   }
 
@@ -224,19 +243,19 @@ export default function Profile() {
             <span className="font-bold text-base ml-1" style={{ color: '#e91e8c' }}>Fans</span>
           </div>
           <div className="flex items-center gap-2">
-            <button
-              onClick={() => coverRef.current?.click()}
-              className="w-8 h-8 rounded-full flex items-center justify-center border-0 cursor-pointer"
+            <label
+              htmlFor="cover-upload"
+              className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer"
               style={{ background: 'rgba(0,0,0,0.5)' }}
             >
               <Camera size={15} color="#fff" />
-            </button>
-            <button onClick={handleLogout} className="w-8 h-8 rounded-full flex items-center justify-center border-0 cursor-pointer" style={{ background: 'rgba(0,0,0,0.5)' }}>
+            </label>
+            <button onClick={() => setLogoutModal(true)} className="w-8 h-8 rounded-full flex items-center justify-center border-0 cursor-pointer" style={{ background: 'rgba(0,0,0,0.5)' }}>
               <LogOut size={15} color="#fff" />
             </button>
           </div>
         </div>
-        <input ref={coverRef} type="file" accept="image/*" className="hidden" onChange={handleCover} />
+        <input id="cover-upload" type="file" accept="image/*" style={{ display: 'none' }} onChange={handleCover} />
       </div>
 
       {/* Avatar + info */}
@@ -254,14 +273,14 @@ export default function Profile() {
                 {displayName[0]?.toUpperCase()}
               </div>
             )}
-            <button
-              onClick={() => avatarRef.current?.click()}
-              className="absolute bottom-0 right-0 w-6 h-6 rounded-full flex items-center justify-center border-0 cursor-pointer"
+            <label
+              htmlFor="avatar-upload"
+              className="absolute bottom-0 right-0 w-6 h-6 rounded-full flex items-center justify-center cursor-pointer"
               style={{ background: '#e91e8c' }}
             >
               <Camera size={11} color="#fff" />
-            </button>
-            <input ref={avatarRef} type="file" accept="image/*" className="hidden" onChange={handleAvatar} />
+            </label>
+            <input id="avatar-upload" type="file" accept="image/*" style={{ display: 'none' }} onChange={handleAvatar} />
           </div>
           <div className="mb-2 flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
@@ -490,6 +509,33 @@ export default function Profile() {
             </button>
             <button onClick={() => setCreatorModal(false)} className="w-full py-3 mt-2 rounded-2xl font-semibold text-sm border-0 cursor-pointer" style={{ background: 'transparent', color: '#555' }}>
               Maybe later
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Logout confirmation modal */}
+      {logoutModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-6" style={{ background: 'rgba(0,0,0,0.8)', backdropFilter: 'blur(4px)' }} onClick={() => setLogoutModal(false)}>
+          <div className="w-full max-w-md rounded-3xl px-6 pt-6 pb-8" style={{ background: '#111', border: '1px solid #1e1e1e' }} onClick={e => e.stopPropagation()}>
+            <div className="w-14 h-14 rounded-2xl flex items-center justify-center mb-4 mx-auto" style={{ background: 'rgba(233,30,140,0.1)' }}>
+              <LogOut size={24} color="#e91e8c" />
+            </div>
+            <h2 className="text-white font-black text-xl text-center mb-2">Log out?</h2>
+            <p className="text-sm text-center mb-6" style={{ color: '#666' }}>You'll need to sign in again to access your account.</p>
+            <button
+              onClick={handleLogout}
+              className="w-full py-4 rounded-2xl font-bold text-base border-0 cursor-pointer mb-2"
+              style={{ background: '#e91e8c', color: '#fff' }}
+            >
+              Log Out
+            </button>
+            <button
+              onClick={() => setLogoutModal(false)}
+              className="w-full py-3.5 rounded-2xl font-semibold text-sm border-0 cursor-pointer"
+              style={{ background: '#1a1a1a', color: '#888', border: '1px solid #2a2a2a' }}
+            >
+              Cancel
             </button>
           </div>
         </div>
