@@ -1,10 +1,11 @@
 import { useNavigate, useLocation } from 'react-router-dom'
-import { Home, Bell, Search, MessageCircle } from 'lucide-react'
+import { Home, Bell, Plus, MessageCircle } from 'lucide-react'
+import { useAuth } from '../context/AuthContext'
 
 const navItems = [
   { icon: Home, path: '/' },
   { icon: Bell, path: '/notifications' },
-  { icon: Search, path: '/search' },
+  { icon: null, path: '/upload', isUpload: true },
   { icon: MessageCircle, path: '/messages' },
   { icon: null, path: '/profile', isAvatar: true },
 ]
@@ -12,6 +13,9 @@ const navItems = [
 export default function BottomNav() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
+  const { profile, user } = useAuth()
+  const avatar = profile?.avatar || user?.photoURL || null
+  const displayName = profile?.displayName || user?.displayName || ''
 
   function isActive(path) {
     if (path === '/') return pathname === '/'
@@ -28,7 +32,7 @@ export default function BottomNav() {
         margin: '0 auto',
       }}
     >
-      {navItems.map(({ icon: Icon, path, isAvatar }) => {
+      {navItems.map(({ icon: Icon, path, isAvatar, isUpload }) => {
         const active = isActive(path)
         return (
           <button
@@ -36,7 +40,17 @@ export default function BottomNav() {
             onClick={() => navigate(path)}
             className="flex-1 flex items-center justify-center bg-transparent border-0 cursor-pointer py-1"
           >
-            {isAvatar ? (
+            {isUpload ? (
+              <div
+                className="w-11 h-11 rounded-2xl flex items-center justify-center"
+                style={{
+                  background: 'linear-gradient(135deg, #e91e8c, #c2185b)',
+                  boxShadow: '0 4px 15px rgba(233,30,140,0.4)',
+                }}
+              >
+                <Plus size={22} color="#fff" strokeWidth={2.5} />
+              </div>
+            ) : isAvatar ? (
               <div
                 className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold overflow-hidden"
                 style={{
@@ -45,11 +59,11 @@ export default function BottomNav() {
                   color: '#fff',
                 }}
               >
-                <img
-                  src="https://i.pravatar.cc/28?img=47"
-                  alt="me"
-                  className="w-full h-full object-cover"
-                />
+                {avatar ? (
+                  <img src={avatar} alt="me" className="w-full h-full object-cover" />
+                ) : (
+                  <span>{displayName[0]?.toUpperCase() || '?'}</span>
+                )}
               </div>
             ) : (
               <Icon

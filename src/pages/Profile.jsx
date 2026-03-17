@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Grid, Star, FileText, Camera, LogOut, Copy, Check, AlertCircle } from 'lucide-react'
+import { Grid, Star, FileText, Camera, LogOut, Copy, Check, AlertCircle, Settings } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useUserPosts } from '../hooks/usePosts'
@@ -250,6 +250,9 @@ export default function Profile() {
             >
               <Camera size={15} color="#fff" />
             </label>
+            <button onClick={() => navigate('/settings')} className="w-8 h-8 rounded-full flex items-center justify-center border-0 cursor-pointer" style={{ background: 'rgba(0,0,0,0.5)' }}>
+              <Settings size={15} color="#fff" />
+            </button>
             <button onClick={() => setLogoutModal(true)} className="w-8 h-8 rounded-full flex items-center justify-center border-0 cursor-pointer" style={{ background: 'rgba(0,0,0,0.5)' }}>
               <LogOut size={15} color="#fff" />
             </button>

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Lock, Heart, MessageCircle, Share2, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Lock, Heart, MessageCircle, Share2, ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useFeed } from '../hooks/usePosts'
@@ -193,6 +193,7 @@ export default function Timeline() {
   const suggested = useSuggestedCreators()
   const [followed, setFollowed] = useState({})
   const [page, setPage] = useState(0)
+  const [showSuggested, setShowSuggested] = useState(true)
   const totalPages = Math.ceil(suggested.length / 3)
 
   return (
@@ -208,8 +209,18 @@ export default function Timeline() {
 
       <div className="pt-16 pb-20 max-w-md mx-auto">
         {/* Suggested Creators */}
+        {showSuggested && (
         <div className="px-4 pt-5 pb-2">
-          <p className="text-white font-bold text-lg mb-3">Suggested Creators</p>
+          <div className="flex items-center justify-between mb-3">
+            <p className="text-white font-bold text-lg">Suggested Creators</p>
+            <button
+              onClick={() => setShowSuggested(false)}
+              className="w-7 h-7 rounded-full flex items-center justify-center border-0 cursor-pointer"
+              style={{ background: '#1a1a1a' }}
+            >
+              <X size={14} color="#666" />
+            </button>
+          </div>
           {suggested.length === 0 ? (
             <p className="text-sm py-4 text-center" style={{ color: '#444' }}>No creators found</p>
           ) : (
@@ -239,8 +250,9 @@ export default function Timeline() {
             </div>
           )}
         </div>
+        )}
 
-        <div className="h-2 mt-3" style={{ background: '#080808' }} />
+        {showSuggested && <div className="h-2 mt-3" style={{ background: '#080808' }} />}
 
         {/* Posts */}
         <div className="px-4 pt-4">

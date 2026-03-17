@@ -1,7 +1,30 @@
 import { useState } from 'react'
-import { uploadPostMedia, uploadAvatar, uploadCover } from '../firebase/storage'
 import { createPost } from '../firebase/firestore'
 import { useAuth } from '../context/AuthContext'
+
+// Resize + compress an image file → base64 dataURL (no Firebase Storage needed)
+function resizeImageFile(file, maxW = 1080, maxH = 1080, quality = 0.82) {
+  return new Promise((resolve, reject) => {
+    const img = new Image()
+    const url = URL.createObjectURL(file)
+    img.onload = () => {
+      URL.revokeObjectURL(url)
+      let { width, height } = img
+      if (width > maxW || height > maxH) {
+        const ratio = Math.min(maxW / width, maxH / height)
+        width = Math.round(width * ratio)
+        height = Math.round(height * ratio)
+      }
+      const canvas = document.createElement('canvas')
+      canvas.width = width
+      canvas.height = height
+      canvas.getContext('2d').drawImage(img, 0, 0, width, height)
+      resolve(canvas.toDataURL('image/jpeg', quality))
+    }
+    img.onerror = reject
+    img.src = url
+  })
+}
 
 export function useUpload() {
   const { user, profile } = useAuth()
@@ -10,7 +33,7 @@ export function useUpload() {
   const [error, setError] = useState(null)
 
   async function submitPost({ text, file, isExclusive, exclusivePrice }) {
-    if (!user) return
+    if (!user) return false
     setUploading(true)
     setProgress(0)
     setError(null)
@@ -20,11 +43,32 @@ export function useUpload() {
       let mediaTypes = []
 
       if (file) {
-        const url = await uploadPostMedia(user.uid, file, (pct) => setProgress(pct))
-        mediaUrls = [url]
-        mediaTypes = [file.type.startsWith('video') ? 'video' : 'image']
+        if (file.type.startsWith('image/')) {
+          // Convert image to base64 — same approach as profile photos, no Storage needed
+          setProgress(30)
+          const dataUrl = await resizeImageFile(file)
+          setProgress(80)
+          mediaUrls = [dataUrl]
+          mediaTypes = ['image']
+        } else if (file.type.startsWith('video/')) {
+          // Read video as base64 dataURL directly
+          setProgress(20)
+          const dataUrl = await new Promise((resolve, reject) => {
+            const reader = new FileReader()
+            reader.onload = e => resolve(e.target.result)
+            reader.onerror = reject
+            reader.onprogress = e => {
+              if (e.lengthComputable) setProgress(Math.round((e.loaded / e.total) * 70) + 10)
+            }
+            reader.readAsDataURL(file)
+          })
+          setProgress(90)
+          mediaUrls = [dataUrl]
+          mediaTypes = ['video']
+        }
       }
 
+      setProgress(95)
       await createPost(user.uid, profile, {
         text,
         mediaUrls,
@@ -32,10 +76,11 @@ export function useUpload() {
         isExclusive,
         exclusivePrice: isExclusive ? Number(exclusivePrice) : 0,
       })
+      setProgress(100)
 
       return true
     } catch (err) {
-      setError(err.message)
+      setError(err.message || 'Failed to post. Please try again.')
       return false
     } finally {
       setUploading(false)
@@ -43,15 +88,5 @@ export function useUpload() {
     }
   }
 
-  async function changeAvatar(file) {
-    if (!user) return null
-    return uploadAvatar(user.uid, file)
-  }
-
-  async function changeCover(file) {
-    if (!user) return null
-    return uploadCover(user.uid, file)
-  }
-
-  return { submitPost, changeAvatar, changeCover, uploading, progress, error }
+  return { submitPost, uploading, progress, error }
 }

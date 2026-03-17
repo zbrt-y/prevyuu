@@ -14,6 +14,7 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     const unsub = onAuthChange(async (firebaseUser) => {
+      setLoading(true)
       setUser(firebaseUser)
 
       if (firebaseUser) {

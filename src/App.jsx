@@ -17,13 +17,14 @@ import CreatorProfile from './pages/CreatorProfile'
 import Messages from './pages/Messages'
 import ChatConversation from './pages/ChatConversation'
 import SearchPage from './pages/Search'
+import Settings from './pages/Settings'
 
 const SHELL = { maxWidth: 448, margin: '0 auto', minHeight: '100vh', background: '#0d0d0d' }
 
 // All reserved paths that must NOT be treated as usernames
 const RESERVED = [
   'login', 'register', 'forgot-password', 'setup-username', 'upload', 'notifications',
-  'profile', 'dashboard', 'withdraw', 'change-plan', 'messages', 'search',
+  'profile', 'dashboard', 'withdraw', 'change-plan', 'messages', 'search', 'settings',
 ]
 
 export default function App() {
@@ -49,6 +50,7 @@ export default function App() {
             <Route path="/messages" element={<ProtectedRoute><Messages /></ProtectedRoute>} />
             <Route path="/chat/:chatId" element={<ProtectedRoute><ChatConversation /></ProtectedRoute>} />
             <Route path="/search" element={<ProtectedRoute><SearchPage /></ProtectedRoute>} />
+            <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
 
             {/* ── Username profile URLs  e.g. /aditimehta ─────────────────── */}
             {/* Keep /creator/:username for backward compat */}
